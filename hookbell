@@ -311,7 +311,9 @@ sounds)
   fi
   for default in done=Purr question=Morse error=Basso; do  # keep in sync with main.swift
     event="${default%%=*}"
-    echo "$event  $(plutil -extract "$event" raw "$file" 2>/dev/null || echo "${default#*=}")"
+    # plutil on macOS 15 prints errors to stdout, so use its output only on success.
+    sound="$(plutil -extract "$event" raw "$file" 2>/dev/null)" || sound="${default#*=}"
+    echo "$event  $sound"
   done
   ;;
 version | --version | -v)
