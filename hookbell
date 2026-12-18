@@ -5,6 +5,7 @@
 #   hookbell unhook <tool|all> | uninstall            remove hooks / everything
 #   hookbell send <source> --title T [--body B] [...] options: see main.swift
 #   hookbell hook <source> [PAYLOAD]                  hook payload from argv (Codex) or stdin
+#   hookbell sounds [<done|question|error> <sound>]   show or set the sounds of agent hooks
 #   hookbell add <source> <name> <icon.png|.icns> | authorize <source> | remove <source> | list | version
 set -euo pipefail
 
@@ -298,11 +299,26 @@ list)
     echo "$(basename "$app" .app)  $(plutil -extract CFBundleDisplayName raw "$app/Contents/Info.plist")"
   done
   ;;
+sounds)
+  file="$ROOT/sounds.plist"
+  if [ $# -gt 1 ]; then
+    [[ $# -eq 3 && "$2" =~ ^(done|question|error)$ ]] || die "usage: hookbell sounds [<done|question|error> <sound>]"
+    available="$(basename -s .aiff /System/Library/Sounds/*.aiff | tr '\n' ' ')default none"
+    [[ "$3" =~ ^[A-Za-z]+$ && " $available " == *" $3 "* ]] || die "unknown sound '$3'; available: $available"
+    mkdir -p "$ROOT"
+    [ -f "$file" ] || plutil -create xml1 "$file"
+    plutil -replace "$2" -string "$3" "$file"
+  fi
+  for default in done=Purr question=Morse error=Basso; do  # keep in sync with main.swift
+    event="${default%%=*}"
+    echo "$event  $(plutil -extract "$event" raw "$file" 2>/dev/null || echo "${default#*=}")"
+  done
+  ;;
 version | --version | -v)
   echo "hookbell $VERSION"
   ;;
 *)
-  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
   [ -z "${1:-}" ] || [ "$1" = help ] || [ "$1" = --help ] || exit 1
   ;;
 esac

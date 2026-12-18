@@ -52,20 +52,36 @@ hook() {
 mkdir -p "$T/.codex"
 sqlite3 "$T/.codex/state_5.sqlite" "create table threads(id text, thread_source text); insert into threads values('sub','user');"
 sqlite3 "$T/.codex/state_12.sqlite" "create table threads(id text, thread_source text); insert into threads values('sub','subagent');"
-hook $'repo · DONE | - a\n- b | Hero | test-t1 | ' '{"type":"agent-turn-complete","thread-id":"t1","cwd":"/x/repo","last-assistant-message":"Status: DONE\n\n- a\n- b"}' argv
-hook "repo · CLEAN | No findings. | Hero | test-t2 | " '{"type":"agent-turn-complete","thread-id":"t2","cwd":"/x/repo","last-assistant-message":"{\"verdict\":\"CLEAN\",\"summary_en\":\"No findings.\"}"}' argv
+hook $'repo · DONE | - a\n- b | Purr | test-t1 | ' '{"type":"agent-turn-complete","thread-id":"t1","cwd":"/x/repo","last-assistant-message":"Status: DONE\n\n- a\n- b"}' argv
+hook "repo · CLEAN | No findings. | Purr | test-t2 | " '{"type":"agent-turn-complete","thread-id":"t2","cwd":"/x/repo","last-assistant-message":"{\"verdict\":\"CLEAN\",\"summary_en\":\"No findings.\"}"}' argv
 hook "silent" '{"type":"agent-turn-complete","thread-id":"sub","cwd":"/x/repo","last-assistant-message":"{}"}' argv
-hook "proj · PARTIAL | Open item | Hero | test-s1 | " '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/proj","last_assistant_message":"```text\nStatus: PARTIAL\n```\nOpen item"}'
-hook "proj · Input needed | Claude needs your permission to use Bash | Glass | test-s1 | " '{"hook_event_name":"Notification","session_id":"s1","cwd":"/x/proj","message":"Claude needs your permission to use Bash"}'
-hook "proj · Question | Waiting for your answer | Glass | test-s1 | " '{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/x/proj","tool_name":"AskUserQuestion"}'
-hook "proj · Done | All done. | Hero | test-g1 | " '{"hook_event_name":"AfterAgent","session_id":"g1","cwd":"/x/proj","prompt_response":"All done."}'
-hook "ws · Done | Done. | Hero | test-c1 | " '{"conversationId":"c1","fullyIdle":true,"terminationReason":"NO_TOOL_CALL","error":"","workspacePaths":["/x/ws"]}'
+hook "proj · PARTIAL | Open item | Purr | test-s1 | " '{"hook_event_name":"Stop","session_id":"s1","cwd":"/x/proj","last_assistant_message":"```text\nStatus: PARTIAL\n```\nOpen item"}'
+hook "proj · Input needed | Claude needs your permission to use Bash | Morse | test-s1 | " '{"hook_event_name":"Notification","session_id":"s1","cwd":"/x/proj","message":"Claude needs your permission to use Bash"}'
+hook "proj · Question | Waiting for your answer | Morse | test-s1 | " '{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/x/proj","tool_name":"AskUserQuestion"}'
+hook "proj · Done | All done. | Purr | test-g1 | " '{"hook_event_name":"AfterAgent","session_id":"g1","cwd":"/x/proj","prompt_response":"All done."}'
+hook "ws · Done | Done. | Purr | test-c1 | " '{"conversationId":"c1","fullyIdle":true,"terminationReason":"NO_TOOL_CALL","error":"","workspacePaths":["/x/ws"]}'
 hook "silent" '{"conversationId":"c2","fullyIdle":false,"terminationReason":"NO_TOOL_CALL"}'
 hook "silent" '{"conversationId":"c3","fullyIdle":true,"terminationReason":"USER_CANCELED"}'
 hook "ws · Error | quota exceeded | Basso | test-c4 | " '{"conversationId":"c4","fullyIdle":true,"error":"quota exceeded","workspacePaths":["/x/ws"]}'
-hook "test · Question | Waiting for your answer | Glass | test-c5 | " '{"conversationId":"c5","toolCall":{"name":"ask_question","args":{}}}'
+hook "test · Question | Waiting for your answer | Morse | test-c5 | " '{"conversationId":"c5","toolCall":{"name":"ask_question","args":{}}}'
 hook "silent" 'not json'
 hook "silent" ''
+
+# Sounds of hook events
+check "sounds defaults" "$(hb sounds)" $'done  Purr\nquestion  Morse\nerror  Basso'
+expect 1 hb sounds "done"
+expect 1 hb sounds nope Glass
+expect 1 hb sounds "done" Pong
+expect 1 hb sounds "done" "Purr Sosumi"
+check "invalid sounds change nothing" "$(hb sounds)" $'done  Purr\nquestion  Morse\nerror  Basso'
+check "sounds set" "$(hb sounds "done" default)" $'done  default\nquestion  Morse\nerror  Basso'
+expect 0 hb sounds question Glass
+expect 0 hb sounds error none
+hook "ws · Done | Done. | default | test-c6 | " '{"conversationId":"c6","fullyIdle":true,"workspacePaths":["/x/ws"],"last_assistant_message":"Done."}'
+hook "test · Question | Waiting for your answer | Glass | test-c7 | " '{"conversationId":"c7","toolCall":{"name":"ask_question","args":{}}}'
+hook "ws · Error | quota exceeded | none | test-c8 | " '{"conversationId":"c8","fullyIdle":true,"error":"quota exceeded","workspacePaths":["/x/ws"]}'
+hb install >/dev/null
+check "sounds survive install" "$(hb sounds)" $'done  default\nquestion  Glass\nerror  none'
 
 # Click targets detected from the caller's terminal (last field of --dry-run)
 targets() { env -u TMUX -u TMUX_PANE -u ITERM_SESSION_ID -u TERM_PROGRAM -u __CFBundleIdentifier "$@" \
@@ -81,6 +97,13 @@ check "focus tmux in Ghostty" "$(targets TERM_PROGRAM=tmux TMUX=/tmp/tmux-501/de
   "tmux:%3:/tmp/tmux-501/default:$T/bin/tmux;app:com.mitchellh.ghostty"
 check "focus VS Code uses the payload folder" "$(env -u TMUX -u TMUX_PANE TERM_PROGRAM=vscode __CFBundleIdentifier=com.microsoft.VSCode HOME="$T" \
   ./hookbell hook test '{"conversationId":"c1","fullyIdle":true,"workspacePaths":["/x/ws"]}' --dry-run </dev/null | awk -F ' \\| ' '{print $NF}')" "app:com.microsoft.VSCode:/x/ws"
+hookbell="$PWD/hookbell"
+vscode_in() { (mkdir -p "$1" && cd "$1" && env -u TMUX -u TMUX_PANE TERM_PROGRAM=vscode __CFBundleIdentifier=com.microsoft.VSCode HOME="$T" \
+  "$hookbell" send test --title x --dry-run | awk -F ' \\| ' '{print $NF}'); }
+check "focus VS Code uses the working directory" "$(vscode_in "$T/a b-c")" "app:com.microsoft.VSCode:$(cd "$T" && pwd -P)/a b-c"
+for dir in 'r | url:file:/Applications' 'a;url:x' 'a|b' 'x |' $'a\n | url:x' $'a\r\nb'; do
+  check "focus VS Code drops the folder $(printf %q "$dir")" "$(vscode_in "$T/$dir")" "app:com.microsoft.VSCode"
+done
 check "focus none" "$(targets --focus none 2>/dev/null; HOME="$T" ./hookbell send test --title x --focus none --dry-run | awk -F ' \\| ' '{print $NF}')" ""
 check "focus explicit list" "$(HOME="$T" ./hookbell send test --title x --focus 'url:https://example.com;app:x' --dry-run | awk -F ' \\| ' '{print $NF}')" "url:https://example.com;app:x"
 

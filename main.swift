@@ -73,6 +73,8 @@ func autoFocus(dir: String) -> [String] {
     case "Apple_Terminal":
         if let tty = controllingTTY() { targets.append("tty:\(tty)") }
     case "vscode" where !app.isEmpty:
+        // These characters separate targets in the textual target list, so such a folder could inject targets.
+        if dir.rangeOfCharacter(from: CharacterSet(charactersIn: ";|\n\r")) != nil { break }
         // VS Code-like editors focus the window that already has this folder open.
         return targets + ["app:\(app):\(dir)"]
     default:
@@ -240,6 +242,13 @@ func summarize(_ text: String) -> (String, String) {
     return (status, lines.joined(separator: "\n"))
 }
 
+// `hookbell sounds` stores overrides in sounds.plist next to the Sources folder of this bundle.
+func hookSound(_ event: String) -> String {
+    let file = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("sounds.plist")
+    let defaults = ["done": "Purr", "question": "Morse", "error": "Basso"]  // keep in sync with the hookbell script
+    return (NSDictionary(contentsOf: file)?[event] as? String) ?? defaults[event] ?? "default"
+}
+
 // Maps a hook payload to send options; nil means the event is deliberately silent.
 func hookOptions(_ raw: String) -> [String: String]? {
     guard let p = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any] else { return nil }
@@ -255,15 +264,15 @@ func hookOptions(_ raw: String) -> [String: String]? {
     let repo = dir.isEmpty ? source : URL(fileURLWithPath: dir).lastPathComponent
     let session = [str("thread-id"), str("session_id"), str("conversationId")].first { !$0.isEmpty } ?? "unknown"
 
-    var (status, body, sound) = ("Done", "", "Hero")
+    var (status, body, sound) = ("Done", "", "done")
     switch event {
     case "PreToolUse", "BeforeTool":
-        (status, body, sound) = ("Question", "Waiting for your answer", "Glass")
+        (status, body, sound) = ("Question", "Waiting for your answer", "question")
     case "Notification":
-        (status, body, sound) = ("Input needed", str("message"), "Glass")
+        (status, body, sound) = ("Input needed", str("message"), "question")
     default:
         if !str("error").isEmpty {
-            (status, body, sound) = ("Error", str("error"), "Basso")
+            (status, body, sound) = ("Error", str("error"), "error")
         } else {
             let answer = [str("last-assistant-message"), str("last_assistant_message"), str("prompt_response")].first { !$0.isEmpty } ?? ""
             let (found, rest) = summarize(answer)
@@ -271,7 +280,7 @@ func hookOptions(_ raw: String) -> [String: String]? {
         }
     }
     return ["--title": "\(repo) · \(status)", "--body": String((body.isEmpty ? "\(status)." : body).prefix(300)),
-            "--sound": sound, "--id": "\(source)-\(session)", "dir": dir]
+            "--sound": hookSound(sound), "--id": "\(source)-\(session)", "dir": dir]
 }
 
 // MARK: - Notification

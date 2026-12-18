@@ -6,6 +6,7 @@ Native macOS notifications for command-line tools and AI coding agents.
 - Click a notification to return to the iTerm2 session, Terminal.app tab, tmux pane or editor
   window it came from.
 - You connect Codex, Claude Code, Gemini CLI and the Antigravity CLI with one command.
+- Finished turns, questions and errors each play their own macOS sound, which you can change.
 - hookbell skips subagent turns and keeps one notification per session.
 - The whole tool is one Swift file plus a shell script and works offline.
 
@@ -48,6 +49,26 @@ line to put there instead.
 | `claude-code` | `~/.claude/settings.json` | Claude stops, needs a permission or asks a question |
 | `gemini` | `~/.gemini/settings.json` | a turn ends, Gemini needs a permission or `ask_user` runs |
 | `agy` (Antigravity CLI) | `~/.gemini/config/hooks.json` | the agent stops with nothing left running, or asks a question |
+
+## Sounds
+
+`hookbell sounds` lists the sound of each agent event. To change one for all agents, name the event
+and the new sound:
+
+```bash
+hookbell sounds question Glass
+```
+
+| Event | Default | Plays when |
+|---|---|---|
+| `done` | `Purr` | the agent finishes |
+| `question` | `Morse` | the agent asks a question or needs input |
+| `error` | `Basso` | the agent stops with an error |
+
+The change applies from the next notification on and survives `hookbell install`. Besides the file
+names in `/System/Library/Sounds`, hookbell accepts `default` for the standard macOS notification
+sound and `none` for silence. System Settings shows other names for the same files, such as Pong for
+`Morse` and Mezzo for `Basso`.
 
 ## Click targets
 
@@ -92,6 +113,7 @@ Gemini read `2` as a request to block the agent.
 hookbell install                       build, update all sources and link the CLI
 hookbell hooks <agent...|all>          add sources and register agent hooks
 hookbell unhook <agent...|all>         remove agent hooks
+hookbell sounds [<event> <sound>]      show or set the sounds of agent events
 hookbell add <source> <name> <icon>    create a source from a PNG, JPG or ICNS icon
 hookbell authorize <source>            ask for notification permission again
 hookbell remove <source>               delete a source
